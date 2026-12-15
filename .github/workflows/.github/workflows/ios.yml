@@ -1,0 +1,49 @@
+
+name: Build Castle Crashers iOS
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Check Xcode and iOS SDK
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-path
+
+      - name: Test touch controls
+        run: |
+          cc -Wall -Wextra -Werror ios/cc_touch.c ios/test_touch.c -lm -o /tmp/cc-touch
+          /tmp/cc-touch
+
+      - name: Test game engine
+        run: |
+          source ios/sources.sh
+          cc -O1 -Isrc -Iios -Ithird_party/libtess2/Include "${sources[@]}" ios/test_engine.c -lz -lm -o /tmp/cc-engine
+          /tmp/cc-engine
+
+      - name: Build iOS IPA
+        run: bash ios/build.sh
+
+      - name: Verify IPA
+        run: |
+          unzip -t build/ios/CCPort-unsigned.ipa
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Castle-Crashers-iOS
+          path: build/ios/CCPort-unsigned.ipa
+          if-no-files-found: error
